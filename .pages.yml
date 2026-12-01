@@ -1,0 +1,32 @@
+.media:
+  input: uploads
+  output: /uploads
+
+content:
+  - name: news
+    label: اخبار و اطلاعیه‌ها
+    type: collection
+    path: content/posts
+    fields:
+      - name: title
+        label: عنوان خبر
+        type: string
+      - name: date
+        label: تاریخ انتشار
+        type: date
+      - name: category
+        label: دسته‌بندی
+        type: string
+      - name: summary
+        label: خلاصه خبر
+        type: text
+      - name: cover
+        label: عکس خبر
+        type: image
+      - name: body
+        label: متن خبر
+        type: rich-text
+
+settings:
+  content:
+    merge: true
