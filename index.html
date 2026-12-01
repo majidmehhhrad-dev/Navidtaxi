@@ -254,13 +254,10 @@ restart();
 <script>
 (async function () {
   const api = 'https://api.github.com/repos/majidmehhhrad-dev/Navidtaxi/contents/content/posts?ref=main';
-
-  function getField(text, name) {
-    const re = new RegExp('^' + name + ':\\s*(.*)$', 'm');
-    const match = text.match(re);
-    return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+function getField(text, name) {
+  const line = text.split(/\r?\n/).find(line => line.startsWith(name + ':'));
+  return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, '') : '';
   }
-
   function safe(text) {
     return String(text || '').replace(/[&<>"']/g, c => ({
       '&':'&amp;', '<':'&lt;', '>':'&gt;',
