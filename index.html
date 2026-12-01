@@ -1,4 +1,4 @@
-
+b
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -275,7 +275,8 @@ restart();
     const files = await response.json();
     const posts = await Promise.all(
       files.filter(f => f.name.endsWith('.md')).map(async file => {
-        const res = await fetch(file.download_url);
+        const fileUrl = 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' + file.path.split('/').map(encodeURIComponent).join('/');
+const res = await fetch(fileUrl);
         const text = await res.text();
         const parts = text.split('---');
         if (parts.length < 3) return null;
@@ -318,7 +319,7 @@ restart();
       </style>
       ${valid.map(p => {
         const image = p.cover
-          ? 'https://raw.githubusercontent.com/majidmehhhrad-dev/Navidtaxi/main/' +
+          ? 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' +
             p.cover.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
         return `
           <article class="cms-card">
