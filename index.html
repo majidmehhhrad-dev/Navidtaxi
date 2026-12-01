@@ -251,5 +251,97 @@ restart();
 })();
 </script>
 
+<script>
+(async function () {
+  const api = 'https://api.github.com/repos/majidmehhhrad-dev/Navidtaxi/contents/content/posts?ref=main';
+
+  function getField(text, name) {
+    const re = new RegExp('^' + name + ':\\s*(.*)$', 'm');
+    const match = text.match(re);
+    return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+  }
+
+  function safe(text) {
+    return String(text || '').replace(/[&<>"']/g, c => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;',
+      '"':'&quot;', "'":'&#39;'
+    }[c]));
+  }
+
+  try {
+    const response = await fetch(api);
+    if (!response.ok) return;
+
+    const files = await response.json();
+    const posts = await Promise.all(
+      files.filter(f => f.name.endsWith('.md')).map(async file => {
+        const res = await fetch(file.download_url);
+        const text = await res.text();
+        const parts = text.split('---');
+        if (parts.length < 3) return null;
+
+        const meta = parts[1];
+        const body = parts.slice(2).join('---').trim();
+
+        return {
+          title: getField(meta, 'title'),
+          date: getField(meta, 'date'),
+          category: getField(meta, 'category'),
+          summary: getField(meta, 'summary'),
+          cover: getField(meta, 'cover'),
+          body: body
+        };
+      })
+    );
+
+    const valid = posts.filter(p => p && p.title)
+      .sort((a,b) => b.date.localeCompare(a.date));
+
+    if (!valid.length) return;
+
+    const section = document.getElementById('news');
+    const heading = section.querySelector('.ptitle');
+    const feed = document.createElement('div');
+    feed.id = 'cms-news';
+
+    feed.innerHTML = `
+      <style>
+        #cms-news{padding:14px;background:#f4f7fa}
+        .cms-card{background:white;border:1px solid #dce5ee;
+          border-radius:12px;overflow:hidden;margin-bottom:13px}
+        .cms-card img{width:100%;max-height:230px;object-fit:cover;display:block}
+        .cms-card-content{padding:13px}
+        .cms-card h3{margin:5px 0;color:#123451}
+        .cms-card p{font-size:13px;color:#526477}
+        .cms-card small{color:#987600}
+        .cms-card .btn{display:inline-block}
+      </style>
+      ${valid.map(p => {
+        const image = p.cover
+          ? 'https://raw.githubusercontent.com/majidmehhhrad-dev/Navidtaxi/main/' +
+            p.cover.replace(/^\\/+/, '').split('/').map(encodeURIComponent).join('/')
+          : '';
+        return `
+          <article class="cms-card">
+            ${image ? `<img src="${image}" alt="${safe(p.title)}" onerror="this.style.display='none'">` : ''}
+            <div class="cms-card-content">
+              <small>${safe(p.category)} | ${safe(p.date)}</small>
+              <h3>${safe(p.title)}</h3>
+              <p>${safe(p.summary)}</p>
+            </div>
+          </article>`;
+      }).join('')}
+    `;
+
+    heading.after(feed);
+    document.getElementById('slider').style.display = 'none';
+    document.getElementById('dots').style.display = 'none';
+
+  } catch (error) {
+    console.log('News connection:', error);
+  }
+})();
+</script>
+
 </body>
   </html>
