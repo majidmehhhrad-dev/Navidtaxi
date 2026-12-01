@@ -319,8 +319,9 @@ const res = await fetch(fileUrl);
       </style>
       ${valid.map(p => {
         const image = p.cover
-          ? 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' +
-            p.cover.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
+  ? 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' +
+    p.cover.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
+  : '';
         return `
           <article class="cms-card">
             ${image ? `<img src="${image}" alt="${safe(p.title)}" onerror="this.style.display='none'">` : ''}
