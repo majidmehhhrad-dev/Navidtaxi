@@ -319,8 +319,7 @@ restart();
       ${valid.map(p => {
         const image = p.cover
           ? 'https://raw.githubusercontent.com/majidmehhhrad-dev/Navidtaxi/main/' +
-            p.cover.replace(/^\\/+/, '').split('/').map(encodeURIComponent).join('/')
-          : '';
+            p.cover.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
         return `
           <article class="cms-card">
             ${image ? `<img src="${image}" alt="${safe(p.title)}" onerror="this.style.display='none'">` : ''}
