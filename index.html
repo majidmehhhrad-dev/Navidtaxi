@@ -238,9 +238,14 @@ footer span{color:#ffcf00}
   const dotsBox = document.getElementById('dots');
   if (!slider || !dotsBox) return;
 
+  const nextButton = slider.querySelector('.next');
+
   const safe = value => String(value || '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;', '<':'&lt;', '>':'&gt;',
-    '"':'&quot;', "'":'&#39;'
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
   }[c]));
 
   function readFields(markdown) {
@@ -257,7 +262,7 @@ footer span{color:#ffcf00}
       const key = field[1];
       let value = field[2].trim();
 
-      if (value === '>' || value === '>-' || value === '|') {
+      if (['>', '>-', '|', '|-'].includes(value)) {
         const parts = [];
         while (i + 1 < lines.length &&
           (/^\s+/.test(lines[i + 1]) || !lines[i + 1].trim())) {
@@ -267,8 +272,13 @@ footer span{color:#ffcf00}
         value = parts.join(' ');
       }
 
-      data[key] = value.replace(/^["']|["']$/g, '').trim();
+      value = value
+        .replace(/^[\s"']+|[\s"']+$/g, '')
+        .replace(/^:\s*/, '');
+
+      data[key] = value;
     }
+
     return data;
   }
 
@@ -280,28 +290,44 @@ footer span{color:#ffcf00}
       headers: { 'Accept': 'application/vnd.github+json' }
     });
 
-    if (!response.ok) throw new Error('خطای دریافت فهرست: ' + response.status);
+    if (!response.ok) {
+      throw new Error('دریافت فهرست خبرها: ' + response.status);
+    }
 
     const files = await response.json();
-    if (!Array.isArray(files)) throw new Error('فهرست اخبار معتبر نیست');
 
-    const posts = await Promise.all(files
-      .filter(file => file.type === 'file' && /\.md$/i.test(file.name))
-      .map(async file => {
-        const result = await fetch(file.download_url, { cache: 'no-store' });
-        if (!result.ok) throw new Error('خطا در دریافت خبر: ' + file.name);
-        return readFields(await result.text());
-      }));
+    if (!Array.isArray(files)) {
+      throw new Error('فهرست خبرها معتبر نیست');
+    }
+
+    const markdownFiles = files.filter(file =>
+      file.type === 'file' && /\.md$/i.test(file.name)
+    );
+
+    const posts = await Promise.all(markdownFiles.map(async file => {
+      const result = await fetch(file.download_url, {
+        cache: 'no-store'
+      });
+
+      if (!result.ok) {
+        throw new Error('دریافت فایل ناموفق: ' + file.name);
+      }
+
+      return readFields(await result.text());
+    }));
 
     const valid = posts
       .filter(post => post && post.title)
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .sort((a, b) =>
+        String(b.date || '').localeCompare(String(a.date || ''))
+      )
       .slice(0, 5);
 
-    if (!valid.length) throw new Error('هنوز خبری در پوشه پیدا نشد');
+    if (!valid.length) {
+      throw new Error('هیچ خبر قابل نمایشی پیدا نشد');
+    }
 
     slider.querySelectorAll('.slide').forEach(el => el.remove());
-    const nextButton = slider.querySelector('.next');
 
     valid.forEach((post, index) => {
       const slide = document.createElement('article');
@@ -309,16 +335,19 @@ footer span{color:#ffcf00}
 
       const cover = post.cover || '';
       const imageUrl = cover
-        ? (cover.startsWith('http') ? cover :
-          'https://taxi.navidrefahasrar.ir/' + cover.replace(/^\/+/, ''))
+        ? (cover.startsWith('http')
+          ? cover
+          : 'https://taxi.navidrefahasrar.ir/' + cover.replace(/^\/+/, ''))
         : '';
 
       slide.innerHTML =
         '<small>' + safe(post.category || 'اخبار') +
         (post.date ? ' | ' + safe(post.date) : '') + '</small>' +
         '<h3>' + safe(post.title) + '</h3>' +
-        (imageUrl ? '<img src="' + safe(imageUrl) +
-          '" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin:8px 0">' : '') +
+        (imageUrl
+          ? '<img src="' + safe(imageUrl) +
+            '" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin:8px 0">'
+          : '') +
         '<p>' + safe(post.summary || '') + '</p>' +
         '<a class="btn" href="#contact">ادامه مطلب</a>';
 
@@ -331,10 +360,14 @@ footer span{color:#ffcf00}
 
     function show(n) {
       current = (n + slides.length) % slides.length;
-      slides.forEach((slide, i) =>
-        slide.classList.toggle('active', i === current));
-      dotsBox.querySelectorAll('.dot').forEach((dot, i) =>
-        dot.classList.toggle('active', i === current));
+
+      slides.forEach((slide, i) => {
+        slide.classList.toggle('active', i === current);
+      });
+
+      dotsBox.querySelectorAll('.dot').forEach((dot, i) => {
+        dot.classList.toggle('active', i === current);
+      });
     }
 
     window.move = function (n) {
@@ -343,30 +376,41 @@ footer span{color:#ffcf00}
     };
 
     dotsBox.innerHTML = '';
-    slides.forEach((_, i) => {
+
+    slides.forEach((slide, i) => {
       const dot = document.createElement('button');
       dot.className = 'dot' + (i === 0 ? ' active' : '');
       dot.setAttribute('aria-label', 'خبر ' + (i + 1));
+
       dot.onclick = function () {
         show(i);
         restart();
       };
+
       dotsBox.appendChild(dot);
     });
 
     function restart() {
       clearInterval(timer);
-      if (slides.length > 1) timer = setInterval(() => show(current + 1), 6500);
+      if (slides.length > 1) {
+        timer = setInterval(() => show(current + 1), 6500);
+      }
     }
 
     restart();
 
   } catch (error) {
     console.error('خطا در اخبار:', error);
+
+    slider.querySelectorAll('.slide').forEach(el => el.remove());
+
     const message = document.createElement('p');
-    message.style.cssText = 'padding:12px;color:#b00020;text-align:center';
+    message.style.cssText =
+      'padding:12px;color:#b00020;text-align:center';
+
     message.textContent = 'خطا در دریافت اخبار: ' + error.message;
-    slider.appendChild(message);
+
+    slider.insertBefore(message, nextButton);
   }
 })();
 </script>
