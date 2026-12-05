@@ -259,78 +259,88 @@ restart();
   const dotsBox = document.getElementById('dots');
   if (!slider || !dotsBox) return;
 
-  const api = 'https://navidrefah-news-api.majidmehhhrad.workers.dev';
-
-  const safe = value => String(value || '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-  }[c]));
-
   try {
-    const response = await fetch(api);
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
+    const response = await fetch(
+      'https://api.github.com/repos/majidmehhhrad-dev/Navidtaxi/contents/content/posts?ref=main'
+    );
+    if (!response.ok) throw new Error('خطا در دریافت اخبار');
+    const files = await response.json();
 
-    if (data && data.success && Array.isArray(data.posts) && data.posts.length) {
-      slider.querySelectorAll('.slide').forEach(el => el.remove());
-      const nextButton = slider.querySelector('.next');
+    const posts = await Promise.all(files
+      .filter(f => f.type === 'file' && f.name.endsWith('.md'))
+      .map(async f => {
+        const r = await fetch(f.download_url);
+        if (!r.ok) return null;
+        const md = await r.text();
+        const block = md.match(/^---\s*([\s\S]*?)\s*---/);
+        if (!block) return null;
 
-      data.posts.filter(p => p && p.title).slice(0, 5).forEach((p, i) => {
-        const slide = document.createElement('article');
-        slide.className = 'slide' + (i === 0 ? ' active' : '');
-        const cover = String(p.cover || '');
-        const image = /^https?:\/\//i.test(cover)
-          ? '<img src="' + safe(cover) + '" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin:8px 0">'
+        const meta = block[1];
+        const get = key => {
+          const m = meta.match(new RegExp('^' + key + ':\\s*(.*)$', 'm'));
+          return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
+        };
+
+        return {
+          title: get('title'),
+          date: get('date'),
+          category: get('category'),
+          summary: get('summary').replace(/^>-\s*/, ''),
+          cover: get('cover')
+        };
+      }));
+
+    const valid = posts.filter(p => p && p.title)
+      .sort((a,b) => b.date.localeCompare(a.date)).slice(0,5);
+
+    if (valid.length) {
+      slider.querySelectorAll('.slide').forEach(e => e.remove());
+      const next = slider.querySelector('.next');
+      const safe = s => String(s || '').replace(/[&<>"']/g, c =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
+      );
+
+      valid.forEach((p,i) => {
+        const article = document.createElement('article');
+        article.className = 'slide' + (i === 0 ? ' active' : '');
+        const imageUrl = p.cover
+          ? 'https://taxi.navidrefahasrar.ir' + (p.cover.startsWith('/') ? '' : '/') + p.cover
           : '';
-
-        slide.innerHTML =
-          '<small>' + safe(p.category || 'اخبار') +
-          (p.date ? ' | ' + safe(String(p.date).slice(0, 10)) : '') + '</small>' +
-          '<h3>' + safe(p.title) + '</h3>' + image +
-          '<p>' + safe(p.summary || '') + '</p>' +
+        article.innerHTML =
+          '<small>' + safe(p.category) + ' | ' + safe(p.date) + '</small>' +
+          '<h3>' + safe(p.title) + '</h3>' +
+          (imageUrl ? '<img src="' + safe(imageUrl) + '" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px">' : '') +
+          '<p>' + safe(p.summary) + '</p>' +
           '<a class="btn" href="#contact">ادامه مطلب</a>';
-
-        slider.insertBefore(slide, nextButton);
+        slider.insertBefore(article,next);
       });
     }
-  } catch (error) {
-    console.warn('دریافت اخبار آنلاین انجام نشد:', error);
+  } catch (e) {
+    console.warn('دریافت اخبار ناموفق بود:', e);
   }
 
   const slides = Array.from(slider.querySelectorAll('.slide'));
-  if (!slides.length) return;
-  let current = 0;
-  let timer;
-
+  let current = 0, timer;
   function show(n) {
     current = (n + slides.length) % slides.length;
-    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
-    dotsBox.querySelectorAll('.dot').forEach((dot, i) => dot.classList.toggle('active', i === current));
+    slides.forEach((s,i) => s.classList.toggle('active',i === current));
+    dotsBox.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active',i === current));
   }
-
-  window.move = function (n) {
-    show(current + n);
-    restart();
-  };
-
+  window.move = n => { show(current+n); restart(); };
   dotsBox.innerHTML = '';
-  slides.forEach((_, i) => {
-    const dot = document.createElement('button');
-    dot.className = 'dot' + (i === 0 ? ' active' : '');
-    dot.setAttribute('aria-label', 'خبر ' + (i + 1));
-    dot.onclick = function () { show(i); restart(); };
-    dotsBox.appendChild(dot);
+  slides.forEach((_,i) => {
+    const d = document.createElement('button');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => { show(i); restart(); };
+    dotsBox.appendChild(d);
   });
-
   function restart() {
     clearInterval(timer);
-    if (slides.length > 1) {
-      timer = setInterval(function () { show(current + 1); }, 6500);
-    }
+    if (slides.length > 1) timer = setInterval(() => show(current+1),6500);
   }
   restart();
 })();
 </script>
-
 
 </body>
   </html>
