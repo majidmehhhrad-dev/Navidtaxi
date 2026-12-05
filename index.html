@@ -252,103 +252,85 @@ restart();
 </script>
 
 <script>
+
+<script>
 (async function () {
-  const section = document.getElementById('news');
-  const status = document.createElement('div');
-  status.style.cssText = 'padding:12px;background:#fff3cd;color:#333;font-size:13px';
-  status.textContent = 'در حال دریافت اخبار...';
-  section.querySelector('.ptitle').after(status);
+  const slider = document.getElementById('slider');
+  const dotsBox = document.getElementById('dots');
+  if (!slider || !dotsBox) return;
 
-  const api = 'https://api.github.com/repos/majidmehhhrad-dev/Navidtaxi/contents/content/posts?ref=main';
+  const api = 'https://navidrefah-news-api.majidmehhhrad.workers.dev';
 
-  function getField(text, name) {
-    const line = text.split(/\r?\n/).find(line => line.startsWith(name + ':'));
-    return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, '') : '';
-  }
-
-  function safe(text) {
-    return String(text || '').replace(/[&<>"']/g, c => ({
-      '&':'&amp;', '<':'&lt;', '>':'&gt;',
-      '"':'&quot;', "'":'&#39;'
-    }[c]));
-  }
+  const safe = value => String(value || '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[c]));
 
   try {
     const response = await fetch(api);
-    if (!response.ok) {
-      status.textContent = 'خطا در دریافت فهرست اخبار از GitHub: ' + response.status;
-      return;
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+
+    if (data && data.success && Array.isArray(data.posts) && data.posts.length) {
+      slider.querySelectorAll('.slide').forEach(el => el.remove());
+      const nextButton = slider.querySelector('.next');
+
+      data.posts.filter(p => p && p.title).slice(0, 5).forEach((p, i) => {
+        const slide = document.createElement('article');
+        slide.className = 'slide' + (i === 0 ? ' active' : '');
+        const cover = String(p.cover || '');
+        const image = /^https?:\/\//i.test(cover)
+          ? '<img src="' + safe(cover) + '" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin:8px 0">'
+          : '';
+
+        slide.innerHTML =
+          '<small>' + safe(p.category || 'اخبار') +
+          (p.date ? ' | ' + safe(String(p.date).slice(0, 10)) : '') + '</small>' +
+          '<h3>' + safe(p.title) + '</h3>' + image +
+          '<p>' + safe(p.summary || '') + '</p>' +
+          '<a class="btn" href="#contact">ادامه مطلب</a>';
+
+        slider.insertBefore(slide, nextButton);
+      });
     }
-
-    const files = await response.json();
-    const mdFiles = files.filter(f => f.name.endsWith('.md'));
-
-    if (!mdFiles.length) {
-      status.textContent = 'اتصال برقرار شد، اما هیچ فایل خبری پیدا نشد.';
-      return;
-    }
-
-    const posts = await Promise.all(mdFiles.map(async file => {
-      const url = 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' +
-        file.path.split('/').map(encodeURIComponent).join('/');
-
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('دریافت فایل خبر ناموفق: ' + res.status);
-
-      const text = await res.text();
-      const parts = text.split('---');
-      if (parts.length < 3) return null;
-
-      const meta = parts[1];
-
-      return {
-        title: getField(meta, 'title'),
-        date: getField(meta, 'date'),
-        category: getField(meta, 'category'),
-        summary: getField(meta, 'summary'),
-        cover: getField(meta, 'cover')
-      };
-    }));
-
-    const valid = posts.filter(p => p && p.title)
-      .sort((a,b) => b.date.localeCompare(a.date));
-
-    if (!valid.length) {
-      status.textContent = 'فایل‌ها دریافت شدند، اما عنوان خبر از آنها خوانده نشد.';
-      return;
-    }
-
-    const feed = document.createElement('div');
-    feed.style.cssText = 'padding:12px;background:#f4f7fa';
-
-    feed.innerHTML = valid.map(p => {
-      const image = p.cover
-        ? 'https://cdn.jsdelivr.net/gh/majidmehhhrad-dev/Navidtaxi@main/' +
-          p.cover.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
-        : '';
-
-      return `
-        <article style="background:white;border:1px solid #dce5ee;border-radius:12px;overflow:hidden;margin-bottom:12px">
-          ${image ? `<img src="${image}" style="width:100%;max-height:230px;object-fit:cover" onerror="this.style.display='none'">` : ''}
-          <div style="padding:13px">
-            <small>${safe(p.category)} | ${safe(p.date)}</small>
-            <h3 style="color:#123451">${safe(p.title)}</h3>
-            <p style="font-size:13px;color:#526477">${safe(p.summary)}</p>
-          </div>
-        </article>`;
-    }).join('');
-
-    status.textContent = 'اتصال موفق؛ ' + valid.length + ' خبر دریافت شد.';
-    status.style.background = '#d4edda';
-    section.querySelector('.ptitle').after(feed);
-    document.getElementById('slider').style.display = 'none';
-    document.getElementById('dots').style.display = 'none';
-
   } catch (error) {
-    status.textContent = 'خطای اتصال: ' + error.message;
+    console.warn('دریافت اخبار آنلاین انجام نشد:', error);
   }
+
+  const slides = Array.from(slider.querySelectorAll('.slide'));
+  if (!slides.length) return;
+  let current = 0;
+  let timer;
+
+  function show(n) {
+    current = (n + slides.length) % slides.length;
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    dotsBox.querySelectorAll('.dot').forEach((dot, i) => dot.classList.toggle('active', i === current));
+  }
+
+  window.move = function (n) {
+    show(current + n);
+    restart();
+  };
+
+  dotsBox.innerHTML = '';
+  slides.forEach((_, i) => {
+    const dot = document.createElement('button');
+    dot.className = 'dot' + (i === 0 ? ' active' : '');
+    dot.setAttribute('aria-label', 'خبر ' + (i + 1));
+    dot.onclick = function () { show(i); restart(); };
+    dotsBox.appendChild(dot);
+  });
+
+  function restart() {
+    clearInterval(timer);
+    if (slides.length > 1) {
+      timer = setInterval(function () { show(current + 1); }, 6500);
+    }
+  }
+  restart();
 })();
 </script>
+
 
 </body>
   </html>
